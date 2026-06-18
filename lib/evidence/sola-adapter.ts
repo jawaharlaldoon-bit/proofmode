@@ -26,15 +26,16 @@ type SolaConfig = {
 
 export const solaSqlTemplates = {
   githubRepositories: `
-    SELECT
+    SELECT DISTINCT ON (name_with_owner)
       name_with_owner,
       visibility,
       is_private,
       is_security_policy_enabled,
       has_vulnerability_alerts_enabled,
-      pushed_at
+      pushed_at,
+      sola_snapshot
     FROM github_owned_repository
-    ORDER BY pushed_at DESC NULLS LAST
+    ORDER BY name_with_owner, sola_snapshot DESC NULLS LAST, pushed_at DESC NULLS LAST
   `,
   githubElevatedCollaborators: `
     SELECT
@@ -199,8 +200,7 @@ function createChecks(
   const weakBranchRules = branchRows.filter(
     (row) =>
       boolField(row, "allows_force_pushes") ||
-      !boolField(row, "requires_approving_reviews") ||
-      !boolField(row, "requires_status_checks"),
+      !boolField(row, "requires_approving_reviews"),
   );
   const membersWithout2fa = memberRows.filter((row) => row.has_two_factor_enabled === false);
 
@@ -226,7 +226,7 @@ function createChecks(
       title: "Default branches have protective rules",
       sourceSystems: ["GitHub"],
       status: branchProtectionMissing || weakBranchRules.length > 0 ? "fail" : "pass",
-      description: "Check branch protection, reviews, status checks, and force-push settings.",
+      description: "Check branch protection, required reviews, and force-push settings.",
       solaQueryName: "github_branch_protection",
     },
     {
