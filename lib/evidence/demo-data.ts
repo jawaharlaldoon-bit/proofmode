@@ -1,9 +1,9 @@
 import type { AuditRequest, EvidencePacket } from "./types";
 
 export const defaultAuditRequest: AuditRequest = {
-  id: "audit-terminated-access",
-  title: "Terminated user production access proof",
-  prompt: "Prove terminated users cannot access production code or cloud infrastructure.",
+  id: "audit-code-cloud-readiness",
+  title: "GitHub and AWS audit readiness proof",
+  prompt: "Prove our GitHub repository and AWS account are audit-ready for production access review.",
   submittedBy: "Security analyst",
 };
 

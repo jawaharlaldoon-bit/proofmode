@@ -2,7 +2,7 @@
 
 ## Short Description
 
-ProofMode is a Sola-powered audit evidence agent that turns auditor questions into live, redacted, source-backed evidence packets across Okta, GitHub, and AWS.
+ProofMode is a Sola-powered audit evidence agent that turns auditor questions into live, redacted, source-backed evidence packets across GitHub and AWS.
 
 ## Long Description
 
@@ -10,7 +10,9 @@ Security teams lose days answering the same audit questions: prove MFA is enforc
 
 ProofMode makes audit evidence collection boring in the best possible way.
 
-An analyst enters a plain-English audit request like "Prove terminated users cannot access production code or cloud infrastructure." ProofMode maps the request to a set of security controls, queries Sola-connected data sources, correlates identities across Okta, GitHub, and AWS, and produces an auditor-safe evidence packet with pass/fail status, exact source rows, timestamps, redactions, exceptions, and remediation tasks.
+An analyst enters a plain-English audit request like "Prove our GitHub repository and AWS account are audit-ready for production access review." ProofMode maps the request to a set of security controls, queries Sola-connected data sources, and produces an auditor-safe evidence packet with pass/fail status, exact source rows, timestamps, redactions, exceptions, and remediation tasks.
+
+The current live build connects to Sola MCP for GitHub and AWS. It checks repository security posture, branch protection, elevated collaborators, organization 2FA evidence, repository secrets inventory, IAM users, IAM access keys, password policy evidence, public security group exposure, CloudTrail logging, and GuardDuty detector status. Okta is kept as the next identity-source expansion path and as part of the deterministic fallback demo data.
 
 Unlike a dashboard that only shows risk, ProofMode produces the thing security teams actually need to send: a clean evidence bundle that explains what was checked, where the proof came from, what passed, what failed, and who needs to fix each exception.
 
@@ -20,7 +22,7 @@ The result: audit response time drops from hours or days to under a minute, with
 
 ## Featured Image Prompt
 
-A crisp product screenshot-style image of a security audit evidence dashboard named ProofMode. Show a professional SOC interface with Okta, GitHub, AWS, and Sola source badges, a redacted evidence packet, two high-priority findings, and a remediation queue. Clean enterprise security design, realistic UI, no cartoon style, no code exploit imagery, no dark hacker aesthetic.
+A crisp product screenshot-style image of a security audit evidence dashboard named ProofMode. Show a professional SOC interface with GitHub, AWS, and Sola source badges, a redacted evidence packet, live cloud findings, and a remediation queue. Clean enterprise security design, realistic UI, no cartoon style, no code exploit imagery, no dark hacker aesthetic.
 
 ## Demo Talking Points
 

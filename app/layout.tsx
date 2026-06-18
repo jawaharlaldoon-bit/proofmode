@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "ProofMode",
   description:
-    "Sola-powered audit evidence packets across Okta, GitHub, and AWS.",
+    "Sola-powered audit evidence packets across GitHub and AWS.",
 };
 
 export default function RootLayout({

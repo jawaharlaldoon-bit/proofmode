@@ -4,7 +4,7 @@
 
 Show the auditor request:
 
-> Prove terminated users cannot access production code or cloud infrastructure.
+> Prove our GitHub repository and AWS account are audit-ready for production access review.
 
 Say:
 
@@ -16,7 +16,7 @@ Open ProofMode, paste the request, and click **Run Evidence**.
 
 Say:
 
-> ProofMode maps the request to live Sola-backed checks across Okta, GitHub, and AWS.
+> ProofMode maps the request to live Sola-backed checks across GitHub and AWS.
 
 ## 18-35 seconds
 
@@ -24,7 +24,7 @@ Show the evidence run and source map.
 
 Say:
 
-> Okta is the source of truth for terminated users. GitHub proves code access. AWS proves cloud access. The packet keeps the exact rows used for every decision.
+> GitHub proves code access and repository controls. AWS proves cloud identity, logging, detection, and network exposure. The packet keeps the exact rows used for every decision.
 
 ## 35-48 seconds
 
@@ -40,7 +40,7 @@ Show Fix Queue.
 
 Say:
 
-> Two exceptions are ready to fix: a disabled user with GitHub maintain access and a suspended user with an active AWS access key.
+> The fix queue turns live findings into action: review the Sola connector key, add an AWS password policy, and prove CloudTrail and GuardDuty coverage.
 
 ## 58-60 seconds
 

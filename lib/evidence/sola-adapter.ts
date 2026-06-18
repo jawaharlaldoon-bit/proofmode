@@ -73,6 +73,73 @@ export const solaSqlTemplates = {
       updated_at
     FROM github_actions_repository_secret
   `,
+  awsAccount: `
+    SELECT
+      account_id,
+      title,
+      region
+    FROM aws_account
+  `,
+  awsIamUsers: `
+    SELECT
+      name,
+      arn,
+      mfa_enabled,
+      password_last_used,
+      attached_policy_arns
+    FROM aws_iam_user
+  `,
+  awsAccessKeys: `
+    SELECT
+      user_name,
+      access_key_id,
+      status,
+      create_date,
+      access_key_last_used_date,
+      access_key_last_used_service
+    FROM aws_iam_access_key
+  `,
+  awsPasswordPolicy: `
+    SELECT
+      minimum_password_length,
+      require_symbols,
+      require_numbers,
+      require_uppercase_characters,
+      require_lowercase_characters,
+      password_reuse_prevention,
+      max_password_age
+    FROM aws_iam_account_password_policy
+  `,
+  awsPublicSecurityGroupRules: `
+    SELECT
+      group_id,
+      type,
+      is_egress,
+      ip_protocol,
+      from_port,
+      to_port,
+      cidr_ipv4,
+      region
+    FROM aws_vpc_security_group_rule
+    WHERE is_egress = false
+      AND cidr_ipv4 = '0.0.0.0/0'
+  `,
+  awsCloudTrailTrails: `
+    SELECT
+      name,
+      is_logging,
+      is_multi_region_trail,
+      log_file_validation_enabled,
+      include_global_service_events
+    FROM aws_cloudtrail_trail
+  `,
+  awsGuardDutyDetectors: `
+    SELECT
+      detector_id,
+      status,
+      region
+    FROM aws_guardduty_detector
+  `,
 };
 
 function stringValue(value: unknown) {
@@ -192,6 +259,13 @@ function createChecks(
   branchRows: RawRow[],
   memberRows: RawRow[],
   secretRows: RawRow[],
+  awsAccountRows: RawRow[],
+  awsUserRows: RawRow[],
+  awsAccessKeyRows: RawRow[],
+  awsPasswordPolicyRows: RawRow[],
+  awsPublicSecurityGroupRows: RawRow[],
+  awsCloudTrailRows: RawRow[],
+  awsGuardDutyRows: RawRow[],
 ): ControlCheck[] {
   const insecureRepos = repoRows.filter(
     (row) => !boolField(row, "is_security_policy_enabled") || !boolField(row, "has_vulnerability_alerts_enabled"),
@@ -203,6 +277,21 @@ function createChecks(
       !boolField(row, "requires_approving_reviews"),
   );
   const membersWithout2fa = memberRows.filter((row) => row.has_two_factor_enabled === false);
+
+  const activeAwsKeys = awsAccessKeyRows.filter((row) => stringValue(row.status).toLowerCase() === "active");
+  const consoleUsersWithoutMfa = awsUserRows.filter((row) => row.password_last_used && row.mfa_enabled === false);
+  const weakPasswordPolicy =
+    awsPasswordPolicyRows.length === 0 ||
+    awsPasswordPolicyRows.some(
+      (row) =>
+        Number(row.minimum_password_length ?? 0) < 12 ||
+        !boolField(row, "require_symbols") ||
+        !boolField(row, "require_numbers") ||
+        !boolField(row, "require_uppercase_characters") ||
+        !boolField(row, "require_lowercase_characters"),
+    );
+  const cloudTrailMissing = awsCloudTrailRows.length === 0 || awsCloudTrailRows.some((row) => !boolField(row, "is_logging"));
+  const guardDutyMissing = awsGuardDutyRows.length === 0 || awsGuardDutyRows.some((row) => stringValue(row.status).toLowerCase() !== "enabled");
 
   return [
     {
@@ -254,6 +343,62 @@ function createChecks(
       solaQueryName: "github_actions_repository_secret",
     },
     {
+      id: "aws-source-live",
+      title: "AWS source is live in Sola",
+      sourceSystems: ["AWS", "Sola"],
+      status: awsAccountRows.length > 0 ? "pass" : "fail",
+      description: "Sola MCP returned live AWS account inventory for this project.",
+      solaQueryName: "aws_account",
+    },
+    {
+      id: "aws-iam-credential-hygiene",
+      title: "AWS IAM credentials are inventoried",
+      sourceSystems: ["AWS"],
+      status: activeAwsKeys.length > 0 ? "fail" : "pass",
+      description: `${activeAwsKeys.length} active IAM access key${activeAwsKeys.length === 1 ? "" : "s"} returned for review.`,
+      solaQueryName: "aws_iam_access_key",
+    },
+    {
+      id: "aws-console-mfa",
+      title: "AWS console users have MFA",
+      sourceSystems: ["AWS"],
+      status: consoleUsersWithoutMfa.length > 0 ? "fail" : "pass",
+      description: "Check IAM users with console usage for MFA coverage.",
+      solaQueryName: "aws_iam_user",
+    },
+    {
+      id: "aws-password-policy",
+      title: "AWS account password policy is defined",
+      sourceSystems: ["AWS"],
+      status: weakPasswordPolicy ? "fail" : "pass",
+      description: "Check password length, character requirements, and reuse controls.",
+      solaQueryName: "aws_iam_account_password_policy",
+    },
+    {
+      id: "aws-public-network-exposure",
+      title: "AWS security groups avoid public inbound exposure",
+      sourceSystems: ["AWS"],
+      status: awsPublicSecurityGroupRows.length > 0 ? "fail" : "pass",
+      description: `${awsPublicSecurityGroupRows.length} public inbound security group rule${awsPublicSecurityGroupRows.length === 1 ? "" : "s"} returned.`,
+      solaQueryName: "aws_vpc_security_group_rule",
+    },
+    {
+      id: "aws-cloudtrail-logging",
+      title: "AWS CloudTrail logging is enabled",
+      sourceSystems: ["AWS"],
+      status: cloudTrailMissing ? "fail" : "pass",
+      description: "Check CloudTrail presence and active logging.",
+      solaQueryName: "aws_cloudtrail_trail",
+    },
+    {
+      id: "aws-guardduty",
+      title: "AWS GuardDuty is enabled",
+      sourceSystems: ["AWS"],
+      status: guardDutyMissing ? "fail" : "pass",
+      description: "Check GuardDuty detector status where available.",
+      solaQueryName: "aws_guardduty_detector",
+    },
+    {
       id: "packet-redaction",
       title: "Evidence packet redaction ready",
       sourceSystems: ["Sola"],
@@ -269,6 +414,11 @@ function createFindings(
   collaboratorRows: RawRow[],
   branchRows: RawRow[],
   memberRows: RawRow[],
+  awsAccessKeyRows: RawRow[],
+  awsPasswordPolicyRows: RawRow[],
+  awsPublicSecurityGroupRows: RawRow[],
+  awsCloudTrailRows: RawRow[],
+  awsGuardDutyRows: RawRow[],
   evidenceRows: EvidenceRow[],
 ): Finding[] {
   const findings: Finding[] = [];
@@ -333,6 +483,76 @@ function createFindings(
       });
     });
 
+  awsAccessKeyRows
+    .filter((row) => stringValue(row.status).toLowerCase() === "active")
+    .forEach((row, index) => {
+      findings.push({
+        id: `live-finding-aws-active-key-${index + 1}`,
+        title: "AWS IAM access key is active",
+        severity: "HIGH",
+        score: 84,
+        summary: `${stringValue(row.user_name)} has an active IAM access key last used by ${stringValue(row.access_key_last_used_service || "an AWS service")}.`,
+        evidenceRowIds: evidenceRows
+          .filter((evidence) => stringValue(evidence.fields.access_key_id) === stringValue(row.access_key_id))
+          .map((evidence) => evidence.id),
+        mappedTechniques: ["MITRE T1078", "MITRE T1552", "SOC 2 CC6.1"],
+      });
+    });
+
+  if (awsPasswordPolicyRows.length === 0) {
+    findings.push({
+      id: "live-finding-aws-password-policy",
+      title: "AWS account password policy is missing",
+      severity: "MEDIUM",
+      score: 58,
+      summary: "Sola returned no AWS IAM account password policy, so ProofMode cannot prove baseline password controls.",
+      evidenceRowIds: [],
+      mappedTechniques: ["CIS AWS 1.8", "SOC 2 CC6.3"],
+    });
+  }
+
+  awsPublicSecurityGroupRows.forEach((row, index) => {
+    findings.push({
+      id: `live-finding-aws-public-sg-${index + 1}`,
+      title: "AWS security group allows public inbound access",
+      severity: "HIGH",
+      score: 80,
+      summary: `${stringValue(row.group_id)} allows inbound ${stringValue(row.ip_protocol)} from 0.0.0.0/0 on ports ${stringValue(row.from_port)}-${stringValue(row.to_port)}.`,
+      evidenceRowIds: evidenceRows
+        .filter((evidence) => stringValue(evidence.fields.group_id) === stringValue(row.group_id))
+        .map((evidence) => evidence.id),
+      mappedTechniques: ["MITRE T1190", "CIS AWS 5.2"],
+    });
+  });
+
+  if (awsCloudTrailRows.length === 0 || awsCloudTrailRows.some((row) => !boolField(row, "is_logging"))) {
+    findings.push({
+      id: "live-finding-aws-cloudtrail",
+      title: "AWS CloudTrail logging is not proven",
+      severity: "HIGH",
+      score: 78,
+      summary: "Sola did not return an actively logging CloudTrail trail, so audit logging evidence is incomplete.",
+      evidenceRowIds: evidenceRows
+        .filter((evidence) => evidence.label === "AWS CloudTrail trail")
+        .map((evidence) => evidence.id),
+      mappedTechniques: ["CIS AWS 3.1", "SOC 2 CC7.2"],
+    });
+  }
+
+  if (awsGuardDutyRows.length === 0 || awsGuardDutyRows.some((row) => stringValue(row.status).toLowerCase() !== "enabled")) {
+    findings.push({
+      id: "live-finding-aws-guardduty",
+      title: "AWS GuardDuty is not proven enabled",
+      severity: "MEDIUM",
+      score: 64,
+      summary: "Sola did not return an enabled GuardDuty detector, so threat detection evidence is incomplete.",
+      evidenceRowIds: evidenceRows
+        .filter((evidence) => evidence.label === "AWS GuardDuty detector")
+        .map((evidence) => evidence.id),
+      mappedTechniques: ["CIS AWS 4.1", "SOC 2 CC7.2"],
+    });
+  }
+
   return findings;
 }
 
@@ -341,6 +561,11 @@ function createTasks(
   collaboratorRows: RawRow[],
   branchRows: RawRow[],
   memberRows: RawRow[],
+  awsAccessKeyRows: RawRow[],
+  awsPasswordPolicyRows: RawRow[],
+  awsPublicSecurityGroupRows: RawRow[],
+  awsCloudTrailRows: RawRow[],
+  awsGuardDutyRows: RawRow[],
 ): RemediationTask[] {
   const tasks: RemediationTask[] = [];
 
@@ -392,6 +617,63 @@ function createTasks(
       });
     });
 
+  awsAccessKeyRows
+    .filter((row) => stringValue(row.status).toLowerCase() === "active")
+    .forEach((row, index) => {
+      tasks.push({
+        id: `live-task-aws-key-${index + 1}`,
+        owner: "Cloud Security",
+        system: "AWS",
+        action: `Review and rotate active access key ${stringValue(row.access_key_id)} for ${stringValue(row.user_name)}.`,
+        due: "P1 - this week",
+        dryRunCommand: `aws iam update-access-key --user-name ${stringValue(row.user_name)} --access-key-id ${stringValue(row.access_key_id)} --status Inactive --dry-run`,
+      });
+    });
+
+  if (awsPasswordPolicyRows.length === 0) {
+    tasks.push({
+      id: "live-task-aws-password-policy",
+      owner: "Cloud Security",
+      system: "AWS",
+      action: "Create an AWS IAM account password policy with length, complexity, and reuse requirements.",
+      due: "P2 - this month",
+      dryRunCommand: "aws iam update-account-password-policy --minimum-password-length 14 --require-symbols --require-numbers --require-uppercase-characters --require-lowercase-characters --dry-run",
+    });
+  }
+
+  awsPublicSecurityGroupRows.forEach((row, index) => {
+    tasks.push({
+      id: `live-task-aws-sg-${index + 1}`,
+      owner: "Cloud Security",
+      system: "AWS",
+      action: `Restrict public inbound rule ${stringValue(row.group_id)} in ${stringValue(row.region)}.`,
+      due: "P1 - this week",
+      dryRunCommand: `aws ec2 revoke-security-group-ingress --group-id ${stringValue(row.group_id)} --cidr 0.0.0.0/0 --dry-run`,
+    });
+  });
+
+  if (awsCloudTrailRows.length === 0 || awsCloudTrailRows.some((row) => !boolField(row, "is_logging"))) {
+    tasks.push({
+      id: "live-task-aws-cloudtrail",
+      owner: "Cloud Security",
+      system: "AWS",
+      action: "Enable multi-region CloudTrail with log file validation.",
+      due: "P1 - this week",
+      dryRunCommand: "aws cloudtrail create-trail --name proofmode-audit-trail --is-multi-region-trail --enable-log-file-validation --dry-run",
+    });
+  }
+
+  if (awsGuardDutyRows.length === 0 || awsGuardDutyRows.some((row) => stringValue(row.status).toLowerCase() !== "enabled")) {
+    tasks.push({
+      id: "live-task-aws-guardduty",
+      owner: "Cloud Security",
+      system: "AWS",
+      action: "Enable GuardDuty in active AWS regions.",
+      due: "P2 - this month",
+      dryRunCommand: "aws guardduty create-detector --enable --dry-run",
+    });
+  }
+
   return tasks;
 }
 
@@ -427,12 +709,32 @@ export class SolaMcpAdapter implements EvidenceAdapter {
   async collectTerminatedUserAccessEvidence(request: AuditRequest): Promise<EvidencePacket> {
     const client = await this.createClient();
     try {
-      const [repoRows, collaboratorRows, branchRows, memberRows, secretRows] = await Promise.all([
+      const [
+        repoRows,
+        collaboratorRows,
+        branchRows,
+        memberRows,
+        secretRows,
+        awsAccountRows,
+        awsUserRows,
+        awsAccessKeyRows,
+        awsPasswordPolicyRows,
+        awsPublicSecurityGroupRows,
+        awsCloudTrailRows,
+        awsGuardDutyRows,
+      ] = await Promise.all([
         this.executeSql(client, solaSqlTemplates.githubRepositories),
         this.executeSql(client, solaSqlTemplates.githubElevatedCollaborators),
         this.executeSql(client, solaSqlTemplates.githubBranchProtection),
         this.executeSql(client, solaSqlTemplates.githubOrganizationMembers),
         this.executeSql(client, solaSqlTemplates.githubRepositorySecrets),
+        this.executeSql(client, solaSqlTemplates.awsAccount),
+        this.executeSql(client, solaSqlTemplates.awsIamUsers),
+        this.executeSql(client, solaSqlTemplates.awsAccessKeys),
+        this.executeSql(client, solaSqlTemplates.awsPasswordPolicy),
+        this.executeSql(client, solaSqlTemplates.awsPublicSecurityGroupRules),
+        this.executeSql(client, solaSqlTemplates.awsCloudTrailTrails),
+        this.executeSql(client, solaSqlTemplates.awsGuardDutyDetectors),
       ]);
 
       const generatedAt = new Date().toISOString();
@@ -442,8 +744,26 @@ export class SolaMcpAdapter implements EvidenceAdapter {
         ...createEvidenceRows("GitHub", "GitHub branch protection rule", branchRows, generatedAt, "github-branch"),
         ...createEvidenceRows("GitHub", "GitHub organization member", memberRows, generatedAt, "github-member"),
         ...createEvidenceRows("GitHub", "GitHub repository secret", secretRows, generatedAt, "github-secret"),
+        ...createEvidenceRows("AWS", "AWS account", awsAccountRows, generatedAt, "aws-account"),
+        ...createEvidenceRows("AWS", "AWS IAM user", awsUserRows, generatedAt, "aws-user"),
+        ...createEvidenceRows("AWS", "AWS IAM access key", awsAccessKeyRows, generatedAt, "aws-key"),
+        ...createEvidenceRows("AWS", "AWS password policy", awsPasswordPolicyRows, generatedAt, "aws-password"),
+        ...createEvidenceRows("AWS", "AWS public security group rule", awsPublicSecurityGroupRows, generatedAt, "aws-sg"),
+        ...createEvidenceRows("AWS", "AWS CloudTrail trail", awsCloudTrailRows, generatedAt, "aws-cloudtrail"),
+        ...createEvidenceRows("AWS", "AWS GuardDuty detector", awsGuardDutyRows, generatedAt, "aws-guardduty"),
       ];
-      const findings = createFindings(repoRows, collaboratorRows, branchRows, memberRows, evidenceRows);
+      const findings = createFindings(
+        repoRows,
+        collaboratorRows,
+        branchRows,
+        memberRows,
+        awsAccessKeyRows,
+        awsPasswordPolicyRows,
+        awsPublicSecurityGroupRows,
+        awsCloudTrailRows,
+        awsGuardDutyRows,
+        evidenceRows,
+      );
 
       return {
         id: `packet-live-${Date.now()}`,
@@ -452,18 +772,42 @@ export class SolaMcpAdapter implements EvidenceAdapter {
         mode: "live",
         summary:
           findings.length > 0
-            ? `ProofMode queried Sola MCP and found ${findings.length} live GitHub evidence exception${findings.length === 1 ? "" : "s"}.`
-            : "ProofMode queried Sola MCP and found no GitHub evidence exceptions.",
-        checks: createChecks(repoRows, collaboratorRows, branchRows, memberRows, secretRows),
+            ? `ProofMode queried Sola MCP and found ${findings.length} live GitHub and AWS evidence exception${findings.length === 1 ? "" : "s"}.`
+            : "ProofMode queried Sola MCP and found no GitHub or AWS evidence exceptions.",
+        checks: createChecks(
+          repoRows,
+          collaboratorRows,
+          branchRows,
+          memberRows,
+          secretRows,
+          awsAccountRows,
+          awsUserRows,
+          awsAccessKeyRows,
+          awsPasswordPolicyRows,
+          awsPublicSecurityGroupRows,
+          awsCloudTrailRows,
+          awsGuardDutyRows,
+        ),
         evidenceRows,
         findings,
-        remediationTasks: createTasks(repoRows, collaboratorRows, branchRows, memberRows),
+        remediationTasks: createTasks(
+          repoRows,
+          collaboratorRows,
+          branchRows,
+          memberRows,
+          awsAccessKeyRows,
+          awsPasswordPolicyRows,
+          awsPublicSecurityGroupRows,
+          awsCloudTrailRows,
+          awsGuardDutyRows,
+        ),
         sourceMap: [
           { source: "GitHub", records: repoRows.length, purpose: "Repository inventory and security posture evidence." },
           { source: "GitHub", records: collaboratorRows.length, purpose: "Elevated repository collaborator access." },
           { source: "GitHub", records: branchRows.length, purpose: "Branch protection and change control proof." },
-          { source: "GitHub", records: memberRows.length, purpose: "Organization member and 2FA evidence." },
-          { source: "Sola", records: 5, purpose: "Read-only MCP query execution and live evidence traceability." },
+          { source: "AWS", records: awsAccountRows.length + awsUserRows.length + awsAccessKeyRows.length, purpose: "Cloud identity and credential hygiene evidence." },
+          { source: "AWS", records: awsPublicSecurityGroupRows.length + awsCloudTrailRows.length + awsGuardDutyRows.length, purpose: "Cloud logging, detection, and network exposure evidence." },
+          { source: "Sola", records: 12, purpose: "Read-only MCP query execution and live evidence traceability." },
         ],
       };
     } finally {

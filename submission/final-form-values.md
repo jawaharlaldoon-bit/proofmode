@@ -23,7 +23,7 @@ ProofMode
 Short description:
 
 ```text
-ProofMode turns auditor questions into live, redacted, source-backed evidence packets across identity, code, and cloud systems.
+ProofMode turns auditor questions into live, redacted, source-backed evidence packets across GitHub and AWS through Sola MCP.
 ```
 
 Live solution or repo link:
@@ -43,4 +43,3 @@ United States
 - Featured image, PNG/JPEG, preferably 16:9 and under 1 MB.
 - Demo video, under 1 minute and under 100 MB.
 - Full description, use `submission-copy.md`.
-
