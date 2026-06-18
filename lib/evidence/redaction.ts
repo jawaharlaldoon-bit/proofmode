@@ -12,6 +12,9 @@ const redactArnAccount = (value: string) =>
 const redactSensitiveRepo = (value: string) =>
   value.replace(/\b(payments|prod|infra|customer)-[A-Za-z0-9_-]+/gi, "$1-***");
 
+const redactGitHubRepoSlug = (value: string) =>
+  value.replace(/\b[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\b/g, "[repo]");
+
 export function redactValue(value: string | number | boolean | null) {
   if (value === null) return "null";
   if (typeof value === "number") {
@@ -20,7 +23,7 @@ export function redactValue(value: string | number | boolean | null) {
   }
   if (typeof value !== "string") return value;
   const withAccountIds = value.replace(/\b\d{12}\b/g, "************");
-  return redactSensitiveRepo(redactArnAccount(redactAccessKey(redactEmail(withAccountIds))));
+  return redactGitHubRepoSlug(redactSensitiveRepo(redactArnAccount(redactAccessKey(redactEmail(withAccountIds)))));
 }
 
 export function displayFields(row: EvidenceRow, redacted: boolean) {
