@@ -127,8 +127,8 @@ function SourceMap({ packet }: { packet: EvidencePacket }) {
         <Braces className="h-5 w-5 text-signal" />
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-4">
-        {packet.sourceMap.map((item) => (
-          <div key={item.source} className="rounded-lg border border-line bg-white/95 p-3">
+        {packet.sourceMap.map((item, index) => (
+          <div key={`${item.source}-${index}`} className="rounded-lg border border-line bg-white/95 p-3">
             <div className="flex items-center justify-between">
               <SourceBadge source={item.source} />
               <span className="text-lg font-black text-ink">{item.records}</span>
@@ -225,11 +225,11 @@ export default function Home() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <SourceBadge source="Okta" />
             <SourceBadge source="GitHub" />
             <SourceBadge source="AWS" />
+            <SourceBadge source="Sola" />
             <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-signal">
-              Sola MCP ready
+              Live evidence ready
             </span>
           </div>
         </div>
@@ -243,7 +243,7 @@ export default function Home() {
               <h2 className="text-base font-black text-ink">Audit Inbox</h2>
             </div>
             <p className="mt-2 text-sm leading-6 text-steel">
-              Paste an auditor request. The MVP maps this request to the terminated-user access control pack.
+              Paste an auditor request. ProofMode maps it to live Sola checks across GitHub repository security and AWS cloud posture.
             </p>
             <textarea
               value={requestText}
@@ -294,9 +294,9 @@ export default function Home() {
             <h2 className="text-base font-black text-ink">Demo Readiness</h2>
             <div className="mt-4 space-y-3">
               {[
-                "Seeded data locks the one-minute walkthrough.",
-                "Sola SQL templates are included for live workspace wiring.",
-                "Redacted packet is safe for public video capture.",
+                "GitHub and AWS evidence runs through Sola MCP.",
+                "Redaction protects account IDs, keys, ARNs, emails, and sensitive repo names.",
+                "Demo mode remains available if a live source is unavailable.",
               ].map((item) => (
                 <div key={item} className="flex gap-2 text-sm font-semibold text-steel">
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-pass" />
@@ -318,7 +318,7 @@ export default function Home() {
             </div>
             <div className="rounded-lg border border-line bg-white p-4 shadow-panel">
               <p className="text-xs font-bold uppercase tracking-normal text-slate-500">Controls</p>
-              <p className="mt-2 text-2xl font-black text-ink">{activePacket?.checks.length ?? 6}</p>
+              <p className="mt-2 text-2xl font-black text-ink">{activePacket?.checks.length ?? 14}</p>
             </div>
             <div className="rounded-lg border border-line bg-white p-4 shadow-panel">
               <p className="text-xs font-bold uppercase tracking-normal text-slate-500">Exceptions</p>

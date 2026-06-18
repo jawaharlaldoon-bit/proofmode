@@ -2,19 +2,19 @@
 
 ProofMode is a Sola-powered audit evidence agent for the Sola Security `$ecur1ty H4ckath0n`.
 
-It turns a plain-English audit request into a source-backed evidence packet across Okta, GitHub, and AWS. The MVP ships with deterministic seeded data for a reliable one-minute demo and a `SolaMcpAdapter` path for wiring live Sola MCP queries.
+It turns a plain-English audit request into a source-backed evidence packet across GitHub and AWS through Sola MCP. A deterministic seeded mode remains available as a backup demo path for Okta/GitHub/AWS correlation.
 
 ## Demo Request
 
 ```text
-Prove terminated users cannot access production code or cloud infrastructure.
+Prove our GitHub repository and AWS account are audit-ready for production access review.
 ```
 
 ## What It Shows
 
-- Okta is used as the identity source of truth for terminated users.
-- GitHub repository roles are checked for lingering write, maintain, or admin access.
-- AWS IAM users and active access keys are checked for disabled identities.
+- Sola MCP queries live GitHub repository, collaborator, branch protection, org member, and secret inventory.
+- Sola MCP queries live AWS account, IAM user, access key, password policy, security group, CloudTrail, and GuardDuty evidence.
+- Okta remains in the demo model as the optional identity-source expansion path.
 - Evidence rows can be redacted before export.
 - Exceptions become remediation tasks.
 
@@ -51,13 +51,20 @@ Use `GET /api/sola/tools` to confirm the tool names exposed by the connected Sol
 
 The demo uses `DemoEvidenceAdapter` by default. Live mode uses `SolaMcpAdapter`, which connects to Sola MCP server-side and calls the configured SQL tool. Secrets stay in `.env.local` and are never exposed to the browser.
 
-Included SQL templates:
+Included live SQL templates:
 
-- `okta_users_disabled_or_deprovisioned`
-- `okta_disabled_to_github_membership`
-- `okta_disabled_to_github_privileged_repos`
-- `okta_disabled_to_aws_iam_users`
-- `okta_disabled_active_aws_keys`
+- `github_owned_repository`
+- `github_repository_collaborator`
+- `github_branch_protection`
+- `github_organization_member`
+- `github_actions_repository_secret`
+- `aws_account`
+- `aws_iam_user`
+- `aws_iam_access_key`
+- `aws_iam_account_password_policy`
+- `aws_vpc_security_group_rule`
+- `aws_cloudtrail_trail`
+- `aws_guardduty_detector`
 
 The adapter is intentionally read-only and evidence-first. Sola should remain the cross-domain context layer; ProofMode packages the answer into an auditor-safe workflow.
 
