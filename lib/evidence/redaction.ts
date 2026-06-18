@@ -14,8 +14,13 @@ const redactSensitiveRepo = (value: string) =>
 
 export function redactValue(value: string | number | boolean | null) {
   if (value === null) return "null";
+  if (typeof value === "number") {
+    const numeric = String(value);
+    return /^\d{12}$/.test(numeric) ? "************" : value;
+  }
   if (typeof value !== "string") return value;
-  return redactSensitiveRepo(redactArnAccount(redactAccessKey(redactEmail(value))));
+  const withAccountIds = value.replace(/\b\d{12}\b/g, "************");
+  return redactSensitiveRepo(redactArnAccount(redactAccessKey(redactEmail(withAccountIds))));
 }
 
 export function displayFields(row: EvidenceRow, redacted: boolean) {
